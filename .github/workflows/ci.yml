@@ -1,0 +1,41 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # The release workflow runs the same checks first.
+  workflow_call:
+permissions:
+  contents: read
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: check-${{ matrix.os }}-${{ hashFiles('Cargo.lock') }}
+      - run: pnpm install --frozen-lockfile
+      # The shell embeds the built screens, so they come first.
+      - run: pnpm ui:build
+      - run: cargo fmt --check
+      - run: cargo test --workspace
+      - name: Generated types are up to date
+        run: git diff --exit-code ui/src/bindings
+      - run: cargo clippy --workspace --all-targets -- -D warnings

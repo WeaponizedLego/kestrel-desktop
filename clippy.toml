@@ -1,0 +1,15 @@
+allow-unwrap-in-tests = true
+
+# Every way std offers to destroy or replace a file. core/src/files.rs is the
+# one module that opts out of this list.
+disallowed-methods = [
+  { path = "std::fs::remove_file", reason = "only core/src/files.rs may delete" },
+  { path = "std::fs::remove_dir", reason = "only core/src/files.rs may delete" },
+  { path = "std::fs::remove_dir_all", reason = "never delete a tree" },
+  { path = "std::fs::rename", reason = "replaces existing files; use files::rename_exclusive" },
+  { path = "std::fs::copy", reason = "replaces existing files and does not verify; use files::copy_verified" },
+  { path = "std::fs::write", reason = "replaces existing files" },
+  { path = "std::fs::File::create", reason = "truncates existing files" },
+  { path = "std::fs::File::set_len", reason = "cuts files short" },
+  { path = "std::fs::OpenOptions::truncate", reason = "empties existing files" },
+]

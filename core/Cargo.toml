@@ -1,0 +1,33 @@
+[package]
+name = "kestrel-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+blake3 = "1.8.9"
+chrono = { version = "0.4.46", default-features = false, features = ["std", "clock", "serde"] }
+fs4 = "1.1.1"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "gif", "webp", "tiff", "bmp"] }
+nom-exif = "3.8.2"
+rusqlite = { version = "0.44.0", features = ["bundled", "fallible_uint"] }
+same-file = "1.0.6"
+serde = { version = "1.0.230", features = ["derive"] }
+thiserror = "2.0.24"
+ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
+unicode-normalization = "0.1.26"
+walkdir = "3.1.1"
+
+[dev-dependencies]
+proptest = "1.12.0"
+tempfile = "3.27.0"
+
+[target."cfg(windows)".dependencies]
+windows-sys = { version = "0.101.0", features = ["Win32_Storage_FileSystem", "Win32_Foundation"] }
+
+[target."cfg(unix)".dependencies]
+libc = "0.2.192"

@@ -1,0 +1,9 @@
+# Link the C runtime into the exe, so it starts on a PC that has never had
+# the Visual C++ redistributable installed.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+# Where `cargo test` writes the TypeScript copies of the Rust types.
+[env]
+TS_RS_EXPORT_DIR = { value = "ui/src/bindings", relative = true }
+TS_RS_LARGE_INT = "number"

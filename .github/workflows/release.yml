@@ -1,0 +1,85 @@
+# Publishes a version for everyone to download. See "Releasing" in README.md.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: The tag matches the version in Cargo.toml
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but Cargo.toml says $version."
+            exit 1
+          fi
+
+  check:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            targets: x86_64-pc-windows-msvc
+            build: pnpm tauri build
+            # File names without a version keep the download links in README.md working.
+            collect: |
+              cp target/release/bundle/nsis/*-setup.exe out/Kestrel-Windows-Setup.exe
+              cp target/release/kestrel.exe out/Kestrel-Windows-Portable.exe
+          - os: macos-latest
+            targets: aarch64-apple-darwin x86_64-apple-darwin
+            build: pnpm tauri build --target universal-apple-darwin
+            collect: cp target/universal-apple-darwin/release/bundle/dmg/*.dmg out/Kestrel-macOS.dmg
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: rustup toolchain install stable --profile minimal
+      - run: rustup target add ${{ matrix.targets }}
+      - run: pnpm install --frozen-lockfile
+      - run: ${{ matrix.build }}
+      - run: mkdir out
+      - run: ${{ matrix.collect }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.os }}
+          path: out/*
+          if-no-files-found: error
+
+  # Runs only when every platform was built, so a release is never half done.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # A version such as 1.2.0-beta.1 is not offered as the latest one.
+          case "$GITHUB_REF_NAME" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
+          gh release create "$GITHUB_REF_NAME" files/* --verify-tag --generate-notes \
+            --title "Kestrel ${GITHUB_REF_NAME#v}" "$kind"
